@@ -1,16 +1,18 @@
 # LKPD SAS — POS Toko Sinar Mart (Panduan Cepat)
 
 Dokumen ini menandai **mana yang perlu di-SS** dan **kode mana yang ditempel**.
+Setiap blok kode diberi label **📄 FILE** tepat di atasnya, jadi tinggal **blok → Ctrl+C → paste**.
+
 Semua gambar disimpan di folder `docs/bukti/` dengan nama yang sudah ditentukan,
 sehingga tautan di bawah otomatis tampil setelah file dimasukkan.
 
-**Keterangan:** 📸 = screenshot · 📋 = tempel kode · ✅ = sudah diisi
+**Keterangan:** 📸 = screenshot · 📄 = file sumber kode · ✅ = sudah diisi
 
 **Cara pakai (5 langkah):**
 1. Jalankan aplikasi (`java -jar dist/SAS_EMIR_PBTG.jar` atau Run di NetBeans).
 2. Ikuti langkah tiap kasus, ambil gambar dengan `Win + Shift + S`.
 3. Simpan ke `docs/bukti/` **sesuai nama file** yang tertulis (contoh `01-transaksi-bukti1.png`).
-4. Kode sudah tersedia di dokumen ini — tinggal salin ke laporan Word/PDF.
+4. Untuk kode: lihat label **📄 FILE** di atas blok, copy blok kodenya saja.
 5. Cek daftar di bagian **Checklist Screenshot** di paling bawah.
 
 > Login demo (semua password `12345`): `KSR-01` Rina (kasir), `ADM-01` Admin Gudang, `PML-01` Pak Budi (pemilik).
@@ -25,10 +27,9 @@ sehingga tautan di bawah otomatis tampil setelah file dimasukkan.
 ### c. Kode kelas Transaksi dan interaksinya dengan Barang ✅ (kode)
 📸 Tidak perlu screenshot.
 
-`Transaksi` memeriksa lalu mengurangi stok lewat objek `Barang`:
+📄 **FILE:** `src/sas_emir_pbtg/model/Transaksi.java` — method `tambahItem` (baris 120–136)
 
 ```java
-// file: src/sas_emir_pbtg/model/Transaksi.java:120
 public void tambahItem(Barang barang, int jumlah) throws ValidasiException {
     pastikanBelumLunas();
     if (barang == null) {
@@ -37,7 +38,7 @@ public void tambahItem(Barang barang, int jumlah) throws ValidasiException {
     if (jumlah <= 0) {
         throw new ValidasiException("Jumlah barang harus positif");
     }
-    barang.kurangiStok(jumlah);                 // <-- interaksi dengan Barang
+    barang.kurangiStok(jumlah);
     DetailTransaksi ada = cariItem(barang.getKode());
     if (ada == null) {
         items.add(new DetailTransaksi(barang, jumlah));
@@ -48,8 +49,9 @@ public void tambahItem(Barang barang, int jumlah) throws ValidasiException {
 }
 ```
 
+📄 **FILE:** `src/sas_emir_pbtg/model/Barang.java` — method `kurangiStok` (baris 136–144)
+
 ```java
-// file: src/sas_emir_pbtg/model/Barang.java:136
 public void kurangiStok(int jumlah) throws ValidasiException {
     if (jumlah <= 0) {
         throw new ValidasiException("Jumlah pengurangan stok harus positif");
@@ -64,9 +66,16 @@ public void kurangiStok(int jumlah) throws ValidasiException {
 ### d. Kode pewarisan Pembayaran (Tunai dan NonTunai) ✅ (kode)
 📸 Tidak perlu screenshot.
 
+📄 **FILE:** `src/sas_emir_pbtg/model/Pembayaran.java` — kelas abstrak
+
 ```java
-// file: src/sas_emir_pbtg/model/Pembayaran.java
+package sas_emir_pbtg.model;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 public abstract class Pembayaran {
+
     private final long jumlahDibayar;
 
     protected Pembayaran(long jumlahDibayar) {
@@ -78,14 +87,42 @@ public abstract class Pembayaran {
     }
 
     public abstract void validasi(long total) throws ValidasiException;
+
     public abstract long kembalian(long total);
+
     public abstract String getNamaMetode();
+
     public abstract String getKodeMetode();
+
+    public Map<String, Object> toMap() {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("metode", getKodeMetode());
+        data.put("jumlahDibayar", jumlahDibayar);
+        return data;
+    }
+
+    public static Pembayaran dariMap(Map<String, Object> data) throws ValidasiException {
+        String metode = String.valueOf(data.get("metode"));
+        long jumlah = FormatUang.dariMap(data, "jumlahDibayar");
+        if ("TUNAI".equals(metode)) {
+            return new PembayaranTunai(jumlah);
+        }
+        if ("QRIS".equals(metode)) {
+            return new PembayaranNonTunai(PembayaranNonTunai.Metode.QRIS, jumlah);
+        }
+        if ("TRANSFER".equals(metode)) {
+            return new PembayaranNonTunai(PembayaranNonTunai.Metode.TRANSFER, jumlah);
+        }
+        throw new ValidasiException("Metode pembayaran tidak dikenal: " + metode);
+    }
 }
 ```
 
+📄 **FILE:** `src/sas_emir_pbtg/model/PembayaranTunai.java` — kelas turunan
+
 ```java
-// file: src/sas_emir_pbtg/model/PembayaranTunai.java
+package sas_emir_pbtg.model;
+
 public class PembayaranTunai extends Pembayaran {
 
     public PembayaranTunai(long jumlahDibayar) {
@@ -95,9 +132,8 @@ public class PembayaranTunai extends Pembayaran {
     @Override
     public void validasi(long total) throws ValidasiException {
         if (getJumlahDibayar() < total) {
-            throw new ValidasiException("Pembayaran tunai kurang. Total "
-                    + FormatUang.rupiah(total) + ", dibayar "
-                    + FormatUang.rupiah(getJumlahDibayar()));
+            throw new ValidasiException("Pembayaran tunai kurang. Total " + FormatUang.rupiah(total)
+                    + ", dibayar " + FormatUang.rupiah(getJumlahDibayar()));
         }
     }
 
@@ -107,18 +143,28 @@ public class PembayaranTunai extends Pembayaran {
     }
 
     @Override
-    public String getNamaMetode() { return "Tunai"; }
+    public String getNamaMetode() {
+        return "Tunai";
+    }
 
     @Override
-    public String getKodeMetode() { return "TUNAI"; }
+    public String getKodeMetode() {
+        return "TUNAI";
+    }
 }
 ```
 
+📄 **FILE:** `src/sas_emir_pbtg/model/PembayaranNonTunai.java` — kelas turunan
+
 ```java
-// file: src/sas_emir_pbtg/model/PembayaranNonTunai.java
+package sas_emir_pbtg.model;
+
 public class PembayaranNonTunai extends Pembayaran {
 
-    public enum Metode { QRIS, TRANSFER }
+    public enum Metode {
+        QRIS,
+        TRANSFER
+    }
 
     private final Metode metode;
 
@@ -130,16 +176,22 @@ public class PembayaranNonTunai extends Pembayaran {
         this.metode = metode;
     }
 
+    public Metode getMetode() {
+        return metode;
+    }
+
     @Override
     public void validasi(long total) throws ValidasiException {
         if (getJumlahDibayar() != total) {
-            throw new ValidasiException("Nominal " + getNamaMetode()
-                    + " harus sama persis dengan total " + FormatUang.rupiah(total));
+            throw new ValidasiException("Nominal " + getNamaMetode() + " harus sama persis dengan total "
+                    + FormatUang.rupiah(total));
         }
     }
 
     @Override
-    public long kembalian(long total) { return 0; }
+    public long kembalian(long total) {
+        return 0;
+    }
 
     @Override
     public String getNamaMetode() {
@@ -147,23 +199,26 @@ public class PembayaranNonTunai extends Pembayaran {
     }
 
     @Override
-    public String getKodeMetode() { return metode.name(); }
+    public String getKodeMetode() {
+        return metode.name();
+    }
 }
 ```
 
 ### e. Bukti GUI hanya memanggil objek (tanpa logika bisnis) ✅ (kode)
 📸 Tidak perlu screenshot.
 
-Tombol hanya memanggil method objek; perhitungan tetap di model/service:
+📄 **FILE:** `src/sas_emir_pbtg/ui/TransaksiPanel.java` — pemasangan listener (baris 119–121)
 
 ```java
-// file: src/sas_emir_pbtg/ui/TransaksiPanel.java:192
-tombolBayar.addActionListener(e -> bayar());
-tombolBaru.addActionListener(e -> transaksiBaru());
+tombolCari.addActionListener(e -> pilihBarang());
+tombolTambah.addActionListener(e -> tambahKeKeranjang());
+tombolBatal.addActionListener(e -> batalSatuItem());
 ```
 
+📄 **FILE:** `src/sas_emir_pbtg/ui/TransaksiPanel.java` — handler `bayar()` (baris 254–273)
+
 ```java
-// file: src/sas_emir_pbtg/ui/TransaksiPanel.java:254
 private void bayar() {
     Transaksi t = sesi.getTransaksi();
     if (t == null || t.isLunas()) {
@@ -173,7 +228,7 @@ private void bayar() {
     }
     try {
         Pembayaran pembayaran = buatPembayaran();
-        ctx.getTransaksi().bayar(t, pembayaran, sesi.getPengguna()); // <-- logika di service
+        ctx.getTransaksi().bayar(t, pembayaran, sesi.getPengguna());
         perbaruiRingkasan();
         StrukDialog dialog = new StrukDialog(SwingUtilities.getWindowAncestor(this), ctx, t);
         dialog.setVisible(true);
@@ -190,6 +245,8 @@ private void bayar() {
 
 📸 **SS:** `bukti/24-struktur-project.png` (buka panel Projects NetBeans, expand `Source Packages`).
 Daftar kelas juga boleh diketik dari tree berikut:
+
+📄 **FILE:** struktur folder project (bukan kode program, tapi boleh ditempel)
 
 ```text
 SAS_EMIR_PBTG/
@@ -265,10 +322,9 @@ SAS_EMIR_PBTG/
 📸 **SS Bukti 1:** `bukti/01-transaksi-bukti1.png` — tunjukkan keranjang + ringkasan + kembalian.
 📸 **SS tepat Rp100.000:** `bukti/02-tepat-100rb.png` — tunjukkan diskon `Rp 0`.
 
-📋 **Kode perhitungan** (tempel):
+📄 **FILE:** `src/sas_emir_pbtg/model/Transaksi.java` — method hitung (baris 162–190)
 
 ```java
-// file: src/sas_emir_pbtg/model/Transaksi.java:162
 public long hitungSubtotal() {
     long total = 0;
     for (DetailTransaksi item : items) {
@@ -279,7 +335,7 @@ public long hitungSubtotal() {
 
 public long hitungDiskon() {
     long subtotal = hitungSubtotal();
-    if (subtotal <= 100000) {          // tepat 100.000 TIDAK dapat diskon
+    if (subtotal <= 100000) {
         return 0;
     }
     return BigDecimal.valueOf(subtotal)
@@ -308,8 +364,9 @@ public long hitungKembalian(Pembayaran calonPembayaran) {
 📸 **SS:** `bukti/03-stok-kurang.png`
 Langkah: tambahkan `TH-003` dengan jumlah `999`, klik **Tambah**.
 
+📄 **FILE:** `src/sas_emir_pbtg/model/Barang.java` — blok validasi stok (baris 140–142)
+
 ```java
-// file: src/sas_emir_pbtg/model/Barang.java:140
 if (jumlah > stok) {
     throw new ValidasiException("Stok " + nama + " tidak mencukupi. Tersedia: " + stok);
 }
@@ -319,8 +376,9 @@ if (jumlah > stok) {
 📸 **SS:** `bukti/04-tunai-kurang.png`
 Langkah: isi keranjang `BR-001×1` (total 68.000), nominal `50000`, klik **Bayar & cetak struk**.
 
+📄 **FILE:** `src/sas_emir_pbtg/model/PembayaranTunai.java` — blok validasi (baris 11–14)
+
 ```java
-// file: src/sas_emir_pbtg/model/PembayaranTunai.java:11
 if (getJumlahDibayar() < total) {
     throw new ValidasiException("Pembayaran tunai kurang. Total " + FormatUang.rupiah(total)
             + ", dibayar " + FormatUang.rupiah(getJumlahDibayar()));
@@ -331,8 +389,9 @@ if (getJumlahDibayar() < total) {
 📸 **SS:** `bukti/05-shift-kedua.png`
 Langkah: saat shift masih terbuka, klik menu **Buka shift**, isi modal `100000`, klik **Buka Shift**.
 
+📄 **FILE:** `src/sas_emir_pbtg/service/LayananShift.java` — blok validasi shift (baris 31–34)
+
 ```java
-// file: src/sas_emir_pbtg/service/LayananShift.java:31
 if (shiftAktif(kasir) != null) {
     throw new ValidasiException("Kasir " + kasir.getNama()
             + " masih memiliki shift terbuka. Tutup shift terlebih dahulu.");
@@ -342,10 +401,11 @@ if (shiftAktif(kasir) != null) {
 **4) Ubah/hapus transaksi lunas (aturan 6)**
 📸 **SS:** `bukti/06-transaksi-lunas.png`
 Langkah: login `PML-01` → menu **Riwayat & sinkronisasi** → pilih transaksi berstatus lunas → klik **Hapus transaksi**.
-(Tombol hapus hanya muncul aktif untuk pemilik.)
+(Tombol hapus hanya aktif untuk pemilik.)
+
+📄 **FILE:** `src/sas_emir_pbtg/model/Transaksi.java` — `pastikanBelumLunas` (baris 220–224)
 
 ```java
-// file: src/sas_emir_pbtg/model/Transaksi.java:220
 private void pastikanBelumLunas() throws ValidasiException {
     if (isLunas()) {
         throw new ValidasiException("Transaksi " + nomor
@@ -354,37 +414,57 @@ private void pastikanBelumLunas() throws ValidasiException {
 }
 ```
 
+📄 **FILE:** `src/sas_emir_pbtg/service/LayananTransaksi.java` — method `hapus` (baris 146–150)
+
 ```java
-// file: src/sas_emir_pbtg/service/LayananTransaksi.java:146
 public void hapus(Transaksi transaksi, Pengguna pengguna) throws ValidasiException {
     LayananAkses.pastikan(pengguna, Peran.PEMILIK);
     if (transaksi.isLunas()) {
         throw new ValidasiException("Transaksi lunas tidak dapat dihapus. Gunakan retur.");
     }
-    ...
-}
 ```
 
 ### c. Nomor transaksi otomatis berurutan (aturan 5) ✅ (kode) + 📸
 
 📸 **SS:** `bukti/07-nomor-berurutan.png` — dua transaksi berurutan, mis. `TRX-20261203-0001` dan `TRX-20261203-0002` (lihat di Riwayat).
 
+📄 **FILE:** `src/sas_emir_pbtg/service/GeneratorNomorTransaksi.java` — seluruh kelas
+
 ```java
-// file: src/sas_emir_pbtg/service/GeneratorNomorTransaksi.java:20
-public String berikutnya(LocalDate tanggal) {
-    String awalan = "TRX-" + tanggal.format(TANGGAL) + "-";
-    int urutanTerbesar = 0;
-    for (Transaksi t : daftarTransaksi) {
-        String nomor = t.getNomor();
-        if (nomor != null && nomor.startsWith(awalan)) {
-            try {
-                urutanTerbesar = Math.max(urutanTerbesar,
-                        Integer.parseInt(nomor.substring(awalan.length())));
-            } catch (NumberFormatException diabaikan) {
+package sas_emir_pbtg.service;
+
+import sas_emir_pbtg.model.Transaksi;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Locale;
+
+public class GeneratorNomorTransaksi {
+
+    private static final DateTimeFormatter TANGGAL = DateTimeFormatter.BASIC_ISO_DATE;
+
+    private final List<Transaksi> daftarTransaksi;
+
+    public GeneratorNomorTransaksi(List<Transaksi> daftarTransaksi) {
+        this.daftarTransaksi = daftarTransaksi;
+    }
+
+    public String berikutnya(LocalDate tanggal) {
+        String awalan = "TRX-" + tanggal.format(TANGGAL) + "-";
+        int urutanTerbesar = 0;
+        for (Transaksi t : daftarTransaksi) {
+            String nomor = t.getNomor();
+            if (nomor != null && nomor.startsWith(awalan)) {
+                try {
+                    urutanTerbesar = Math.max(urutanTerbesar,
+                            Integer.parseInt(nomor.substring(awalan.length())));
+                } catch (NumberFormatException diabaikan) {
+                }
             }
         }
+        return String.format(Locale.US, "%s%04d", awalan, urutanTerbesar + 1);
     }
-    return String.format(Locale.US, "%s%04d", awalan, urutanTerbesar + 1);
 }
 ```
 
@@ -418,18 +498,24 @@ Langkah: klik **Putuskan koneksi** → bayar transaksi → buka Riwayat, status 
 📸 **SS struk tetap tercetak satu kali:** `bukti/21-struk-offline.png`
 Langkah: simpan struk `.txt` sekali, lalu coba **Simpan .txt** lagi → muncul error "sudah dicetak sebelumnya".
 
+📄 **FILE:** `src/sas_emir_pbtg/service/LayananStruk.java` — method `cetak` (baris 18–29)
+
 ```java
-// file: src/sas_emir_pbtg/service/LayananStruk.java:18
 public void cetak(Transaksi transaksi, Path berkas) throws ValidasiException {
     if (transaksi.isSudahDicetak()) {
-        throw new ValidasiException("Struk transaksi " + transaksi.getNomor()
-                + " sudah dicetak sebelumnya");
+        throw new ValidasiException("Struk transaksi " + transaksi.getNomor() + " sudah dicetak sebelumnya");
     }
-    ...
+    String teks = keTeks(transaksi);
+    try {
+        Files.writeString(berkas, teks, StandardCharsets.UTF_8);
+    } catch (IOException e) {
+        throw new ValidasiException("Gagal menyimpan struk: " + e.getMessage(), e);
+    }
+    transaksi.tandaiDicetak();
 }
 ```
 
-### b. Saat online 📸 3 screenshot + 📋 2 kode
+### b. Saat online 📸 3 screenshot + 📄 3 kode
 
 📸 **SS antrean terkirim:** `bukti/18-riwayat-terkirim.png`
 Langkah: klik **Sambungkan koneksi** → **Sinkronkan antrean** → status berubah **Terkirim**.
@@ -442,20 +528,20 @@ Langkah: bukti terkuat ada di unit test No. 7; di UI bisa tunjukkan dialog sinkr
 Server aplikasi ini in-memory (tidak punya layar data), sehingga bukti jumlah
 `server.jumlahDiterima() == 1` diambil dari unit test No. 7.
 
-📋 **Kode kunci unik dibuat sekali saat transaksi dibuat:**
+📄 **FILE:** `src/sas_emir_pbtg/model/Transaksi.java` — pembuatan `idUnik` (baris 39–44)
 
 ```java
-// file: src/sas_emir_pbtg/model/Transaksi.java:40
 public Transaksi(String nomor, Pengguna kasir, LocalDateTime waktu) throws ValidasiException {
     this(nomor, UUID.randomUUID().toString(), kasir.getId(), kasir.getNama(), waktu);
-    ...
+    if (!kasir.memilikiPeran(Peran.KASIR, Peran.PEMILIK)) {
+        throw new ValidasiException("Hanya kasir atau pemilik yang dapat membuat transaksi");
+    }
 }
 ```
 
-📋 **Kode server mengabaikan kunci yang sudah diterima:**
+📄 **FILE:** `src/sas_emir_pbtg/model/LayananServer.java` — method `terima` (baris 24–37)
 
 ```java
-// file: src/sas_emir_pbtg/model/LayananServer.java:24
 public boolean terima(Transaksi transaksi) throws ValidasiException {
     if (!online) {
         throw new ValidasiException("Server sedang offline");
@@ -463,7 +549,7 @@ public boolean terima(Transaksi transaksi) throws ValidasiException {
     if (transaksi == null || !transaksi.isLunas()) {
         throw new ValidasiException("Server hanya menerima transaksi yang sudah lunas");
     }
-    if (kunciDiterima.contains(transaksi.getIdUnik())) {   // <-- kunci sudah ada
+    if (kunciDiterima.contains(transaksi.getIdUnik())) {
         return false;
     }
     kunciDiterima.add(transaksi.getIdUnik());
@@ -472,10 +558,9 @@ public boolean terima(Transaksi transaksi) throws ValidasiException {
 }
 ```
 
-📋 **Kode kirim ulang aman** (boleh ditempel bila diminta):
+📄 **FILE:** `src/sas_emir_pbtg/service/LayananSinkronisasi.java` — method `kirimSemua` (baris 27–46)
 
 ```java
-// file: src/sas_emir_pbtg/service/LayananSinkronisasi.java:27
 public HasilSinkronisasi kirimSemua() throws ValidasiException {
     if (!server.isOnline()) {
         throw new ValidasiException("Tidak dapat sinkronisasi saat server offline");
