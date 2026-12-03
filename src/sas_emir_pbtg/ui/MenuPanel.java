@@ -16,6 +16,7 @@ public class MenuPanel extends JPanel {
     private final MainFrame navigasi;
     private final KonteksAplikasi ctx;
     private final JLabel labelPengguna = new JLabel();
+    private final JButton tombolBukaShift = new JButton("Buka shift");
     private final JButton tombolTransaksi = new JButton("Transaksi");
     private final JButton tombolRiwayat = new JButton("Riwayat & sinkronisasi");
     private final JButton tombolTutup = new JButton("Tutup shift");
@@ -33,6 +34,7 @@ public class MenuPanel extends JPanel {
 
         labelPengguna.setFont(labelPengguna.getFont().deriveFont(Font.BOLD));
         add(labelPengguna);
+        add(tombolBukaShift);
         add(tombolTransaksi);
         add(tombolRiwayat);
         add(tombolTutup);
@@ -42,6 +44,7 @@ public class MenuPanel extends JPanel {
         add(tombolLaporan);
         add(tombolKeluar);
 
+        tombolBukaShift.addActionListener(e -> navigasi.tampilkan(MainFrame.SHIFT));
         tombolTransaksi.addActionListener(e -> navigasi.tampilkan(MainFrame.TRANSAKSI));
         tombolRiwayat.addActionListener(e -> navigasi.tampilkan(MainFrame.RIWAYAT));
         tombolTutup.addActionListener(e -> navigasi.tampilkan(MainFrame.TUTUP_SHIFT));
@@ -58,6 +61,7 @@ public class MenuPanel extends JPanel {
         labelPengguna.setText(p == null ? "Belum login" : p.toString());
         boolean kasir = p != null && p.memilikiPeran(Peran.KASIR, Peran.PEMILIK);
         boolean adaShift = p != null && ctx.getShift().shiftAktif(p) != null;
+        tombolBukaShift.setEnabled(kasir);
         tombolTransaksi.setEnabled(kasir && adaShift);
         tombolRiwayat.setEnabled(kasir);
         tombolTutup.setEnabled(kasir && adaShift);

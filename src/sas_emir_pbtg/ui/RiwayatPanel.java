@@ -1,6 +1,7 @@
 package sas_emir_pbtg.ui;
 
 import sas_emir_pbtg.model.FormatUang;
+import sas_emir_pbtg.model.Peran;
 import sas_emir_pbtg.model.Transaksi;
 import sas_emir_pbtg.model.ValidasiException;
 import sas_emir_pbtg.service.KonteksAplikasi;
@@ -30,6 +31,7 @@ public class RiwayatPanel extends KartuPanel {
         }
     };
     private final JTable tabel = new JTable(model);
+    private final JButton tombolHapus = new JButton("Hapus transaksi");
 
     public RiwayatPanel(MainFrame frame, KonteksAplikasi ctx) {
         super(frame, ctx);
@@ -42,6 +44,7 @@ public class RiwayatPanel extends KartuPanel {
         JButton tombolSegar = new JButton("Muat ulang");
         tombol.add(tombolSinkron);
         tombol.add(tombolStruk);
+        tombol.add(tombolHapus);
         tombol.add(tombolSegar);
         add(tombol, BorderLayout.NORTH);
         add(new JScrollPane(tabel), BorderLayout.CENTER);
@@ -76,11 +79,32 @@ public class RiwayatPanel extends KartuPanel {
             }
         });
 
+        tombolHapus.addActionListener(e -> hapusTransaksi());
         tombolSegar.addActionListener(e -> onShow());
+    }
+
+    private void hapusTransaksi() {
+        int baris = tabel.getSelectedRow();
+        if (baris < 0) {
+            JOptionPane.showMessageDialog(this, "Pilih transaksi terlebih dahulu.",
+                    "Hapus transaksi", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        String nomor = String.valueOf(model.getValueAt(baris, 0));
+        try {
+            Transaksi t = ctx.getTransaksi().cari(nomor);
+            ctx.getTransaksi().hapus(t, sesi.getPengguna());
+            onShow();
+            frame.perbaruiStatus();
+        } catch (ValidasiException ex) {
+            tampilkanError(ex);
+        }
     }
 
     @Override
     public void onShow() {
+        tombolHapus.setEnabled(sesi.getPengguna() != null
+                && sesi.getPengguna().getPeran() == Peran.PEMILIK);
         model.setRowCount(0);
         for (Transaksi t : ctx.getTransaksi().riwayat()) {
             String status = t.getStatusKirim() == Transaksi.StatusKirim.TERKIRIM
