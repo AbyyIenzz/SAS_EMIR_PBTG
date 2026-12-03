@@ -536,7 +536,7 @@ Langkah: klik **Sambungkan koneksi** → **Sinkronkan antrean** → status berub
 Langkah: bukti terkuat ada di unit test No. 7; di UI bisa tunjukkan dialog sinkronisasi
 (`Terkirim: 0`, `Duplikat diabaikan: 1`) bila antrean dikirim ulang.
 
-📸 **SS data server satu transaksi:** `bukti/23-unit-test.png`
+📸 **SS data server satu transaksi:** `bukti/23-hasil-unit-test.png`
 Server aplikasi ini in-memory (tidak punya layar data), sehingga bukti jumlah
 `server.jumlahDiterima() == 1` diambil dari unit test No. 7.
 
@@ -640,7 +640,7 @@ public HasilSinkronisasi kirimSemua() throws ValidasiException {
 | 14 | `kasKeluarHanyaMengurangiUangDiharapkanSetelahDisetujui` | Kas keluar butuh approval | Lulus |
 | 15 | `laporanPeriodeMenghitungPenjualanHariIni` | Ringkasan laporan periode | Lulus |
 
-📸 **SS semua unit test lulus:** `bukti/23-unit-test.png`
+📸 **SS semua unit test lulus:** `bukti/23-hasil-unit-test.png`
 Jalankan `ant test` di NetBeans, buka jendela **Test Results**, atau SS output
 `Tests run: 15, Failures: 0, Errors: 0`.
 
@@ -672,7 +672,7 @@ Centang setelah file disimpan di `docs/bukti/`:
 - [ ] `20-pesan-error.png`
 - [ ] `21-struk-offline.png`
 - [ ] `22-sinkron-duplikat.png`
-- [ ] `23-unit-test.png`
+- [ ] `23-hasil-unit-test.png`
 - [ ] `24-struktur-project.png`
 
 **Total 24 file.** Setelah semua ada, buka file ini di editor Markdown
