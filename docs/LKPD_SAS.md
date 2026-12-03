@@ -15,6 +15,18 @@ sehingga tautan di bawah otomatis tampil setelah file dimasukkan.
 4. Untuk kode: lihat label **📄 FILE** di atas blok, copy blok kodenya saja.
 5. Cek daftar di bagian **Checklist Screenshot** di paling bawah.
 
+### Ambil screenshot cepat (opsional)
+
+Daripada `Win+Shift+S` lalu rename manual, jalankan dari folder project:
+
+```powershell
+.\tools\ss.ps1 08-buka-shift
+```
+
+Script menunggu 5 detik — klik jendela aplikasi — lalu menyimpan otomatis ke
+`docs/bukti/08-buka-shift.png`. Nama file diisi tanpa `.png`. Butuh layar penuh? tambah `-LayarPenuh`.
+Nama file yang dipakai ada di tabel tiap tugas / checklist di bawah.
+
 > Login demo (semua password `12345`): `KSR-01` Rina (kasir), `ADM-01` Admin Gudang, `PML-01` Pak Budi (pemilik).
 
 ---
